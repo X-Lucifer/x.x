@@ -101,16 +101,6 @@ body {
     var(--surface-0);
 }
 
-body::before {
-  position: fixed;
-  z-index: -2;
-  inset: 0;
-  opacity: 0.028;
-  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.7'/%3E%3C/svg%3E");
-  content: '';
-  pointer-events: none;
-}
-
 button,
 a {
   -webkit-tap-highlight-color: transparent;
@@ -212,7 +202,7 @@ button:focus-visible {
 }
 .software-grid { perspective: 1400px; }
 /* Independent transforms preserve arrival animations and the local hover spring. */
-[data-floating] {
+:is([data-depth], [data-spatial], [data-depth-content] > *) {
   --float-x: 0px;
   --float-y: 0px;
   --float-rotation: none;
@@ -224,12 +214,12 @@ button:focus-visible {
 [data-floating-moving] { will-change: translate, rotate; }
 [data-floating-moving][data-spatial-active] { will-change: translate, rotate, transform; }
 .hero-content { perspective: 1200px; }
-.software-card[data-floating], .profile-panel[data-floating], .detail-panel[data-floating], .contact-banner[data-floating] {
+.profile-panel, .detail-panel, .contact-banner {
   box-shadow:
-    var(--float-shadow-x) var(--float-shadow-y) 48px -20px rgb(var(--shadow-rgb) / var(--shadow-alpha)),
+    var(--float-shadow-x, 0px) var(--float-shadow-y, 22px) 48px -20px rgb(var(--shadow-rgb) / var(--shadow-alpha)),
     0 1px 0 rgb(var(--accent-rgb) / 8%);
 }
-.hero-title[data-floating] { text-shadow: 0 12px 32px rgb(var(--shadow-rgb) / var(--shadow-alpha)); }
+.hero-title[data-depth] { text-shadow: 0 12px 32px rgb(var(--shadow-rgb) / var(--shadow-alpha)); }
 .software-card .card-copy { transform: translateZ(24px); }
 .software-card .card-topline, .software-card .card-stack { transform: translateZ(12px); }
 .technology-matrix [data-spatial-hover], .principle-list [data-spatial-hover], .capability-list [data-spatial-hover] {
@@ -350,7 +340,7 @@ button:focus-visible {
 }
 
 @media (hover: none), (pointer: coarse) {
-  [data-floating] { translate: none; rotate: none; }
+  :is([data-depth], [data-spatial], [data-depth-content] > *) { translate: none; rotate: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -372,7 +362,7 @@ button:focus-visible {
   }
 
   [data-spatial], .software-card .card-copy, .software-card .card-topline, .software-card .card-stack { transform: none; }
-  [data-floating] { translate: none; rotate: none; will-change: auto; }
+  :is([data-depth], [data-spatial], [data-depth-content] > *) { translate: none; rotate: none; will-change: auto; }
   .button:hover, .button:active { translate: none; scale: none; }
   .software-card:active, .theme-toggle:active svg { scale: none; }
 }

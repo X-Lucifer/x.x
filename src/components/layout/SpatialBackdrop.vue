@@ -3,8 +3,9 @@ import { onMounted, onUnmounted, useTemplateRef } from 'vue'
 
 const field = useTemplateRef<HTMLElement>('field')
 let alive = true
+let frame = 0
 let world: ReturnType<typeof import('./spatialField').createSpatialField> | undefined
-onMounted(async () => {
+async function start() {
   try {
     const { createSpatialField } = await import('./spatialField')
     if (!alive || !field.value) return
@@ -15,8 +16,18 @@ onMounted(async () => {
       console.warn('[Spatial field] Static background is active.', error)
     }
   }
+}
+onMounted(() => {
+  // Give the static page a frame to paint before loading and evaluating WebGL.
+  frame = requestAnimationFrame(() => {
+    frame = requestAnimationFrame(start)
+  })
 })
-onUnmounted(() => { alive = false; world?.dispose() })
+onUnmounted(() => {
+  alive = false
+  cancelAnimationFrame(frame)
+  world?.dispose()
+})
 </script>
 
 <template>

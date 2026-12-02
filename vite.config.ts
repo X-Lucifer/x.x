@@ -5,7 +5,24 @@ import { softwareMarkdown } from './build/softwareMarkdown.ts'
 export default defineConfig(({ command }) => {
   return {
     base: command === 'build' ? './' : '/',
-    plugins: [softwareMarkdown(), vue()],
+    plugins: [
+      softwareMarkdown(),
+      vue(),
+      {
+        name: 'share-geometry-worker-dependencies',
+        apply: 'build',
+        applyToEnvironment: environment => environment.name === 'client',
+        enforce: 'pre',
+        load(id) {
+          const query = '?worker&url'
+          if (!id.endsWith('/identityGeometry.worker.ts' + query)) return
+          // Bundle this module worker in the client graph so both contexts can
+          // fetch the same hashed Three.js and geometry modules from the cache.
+          const referenceId = this.emitFile({ type: 'chunk', id: id.slice(0, -query.length) })
+          return `export default import.meta.ROLLDOWN_FILE_URL_${referenceId}`
+        },
+      },
+    ],
     build: {
       // Current Chromium, Gecko and WebKit support these natively; no legacy
       // module-preload observer or IE compatibility bundle is needed.

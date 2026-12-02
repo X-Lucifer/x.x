@@ -1,6 +1,7 @@
 import { SVGLoader } from 'three/addons/loaders/SVGLoader.js'
 import { unicornPath } from '../brand/unicorn.ts'
 import { yieldSceneTask } from '../scenePreparation.ts'
+import geometryWorkerUrl from './identityGeometry.worker.ts?worker&url'
 import type { IdentityGeometryData, IdentityGeometryRequest, IdentityGeometryResponse } from './identityGeometryData.ts'
 
 /** SVG parsing needs the DOM; the considerably larger geometry work does not. */
@@ -11,7 +12,7 @@ export function parseIdentityShapes() {
 
 function runWorker(request: IdentityGeometryRequest, signal?: AbortSignal) {
   return new Promise<IdentityGeometryData>((resolve, reject) => {
-    const worker = new Worker(new URL('./identityGeometry.worker.ts', import.meta.url), { type: 'module', name: 'identity-geometry' })
+    const worker = new Worker(geometryWorkerUrl, { type: 'module', name: 'identity-geometry' })
     const cleanup = () => {
       signal?.removeEventListener('abort', abort)
       worker.terminate()

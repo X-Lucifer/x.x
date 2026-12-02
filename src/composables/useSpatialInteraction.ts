@@ -22,12 +22,12 @@ export function useSpatialInteraction() {
   const surfaces = new Map<HTMLElement, Surface>()
   const layers = new Map<HTMLElement, DepthLayer>()
   const visibleLayers = new Set<DepthLayer>()
+  const styledLayers = new Set<DepthLayer>()
   const camera = [spring(), spring()]
   let current: Surface | undefined
   let frame = 0
   let previous = 0
-  let motion: MediaQueryList | undefined
-  let pointer: MediaQueryList | undefined
+  let interactive: MediaQueryList | undefined
   let observer: IntersectionObserver | undefined
   let mutations: MutationObserver | undefined
   let layersDirty = false
@@ -35,9 +35,10 @@ export function useSpatialInteraction() {
   let viewportWidth = 1
   let viewportHeight = 1
 
-  function enabled() { return !motion?.matches && pointer?.matches && !document.hidden }
+  function enabled() { return interactive?.matches && !document.hidden }
 
   function clearLayer(layer: DepthLayer) {
+    if (!styledLayers.delete(layer)) return
     for (const property of ['--float-x', '--float-y', '--float-rotation', '--float-shadow-x', '--float-shadow-y']) {
       layer.element.style.removeProperty(property)
     }
@@ -57,7 +58,6 @@ export function useSpatialInteraction() {
       const depth = Number.isFinite(requested) ? Math.max(0, Math.min(24, requested)) : fallback
       const layer = { element, depth }
       layers.set(element, layer)
-      element.setAttribute('data-floating', '')
       observer?.observe(element)
     }
   }
@@ -87,7 +87,7 @@ export function useSpatialInteraction() {
     surfaces.forEach(clear)
     current = undefined
     for (const value of camera) value.value = value.velocity = value.target = 0
-    layers.forEach(clearLayer)
+    styledLayers.forEach(clearLayer)
     layersDirty = false
     dragging = false
   }
@@ -127,14 +127,17 @@ export function useSpatialInteraction() {
       const x = camera[0]!.value
       const y = camera[1]!.value
       const magnitude = Math.hypot(x, y)
+      const shadowX = `${(-x * 12).toFixed(2)}px`
+      const shadowY = `${(22 - y * 8).toFixed(2)}px`
       for (const layer of visibleLayers) {
         const { element, depth } = layer
+        styledLayers.add(layer)
         element.style.setProperty('--float-x', `${(x * depth).toFixed(3)}px`)
         element.style.setProperty('--float-y', `${(y * depth * 0.65).toFixed(3)}px`)
         element.style.setProperty('--float-rotation', magnitude > 0.001
           ? `${(-y / magnitude).toFixed(4)} ${(x / magnitude).toFixed(4)} 0 ${(magnitude * depth * 0.045).toFixed(3)}deg` : 'none')
-        element.style.setProperty('--float-shadow-x', `${(-x * 12).toFixed(2)}px`)
-        element.style.setProperty('--float-shadow-y', `${(22 - y * 8).toFixed(2)}px`)
+        element.style.setProperty('--float-shadow-x', shadowX)
+        element.style.setProperty('--float-shadow-y', shadowY)
         element.toggleAttribute('data-floating-moving', moving)
       }
       layersDirty = false
@@ -179,9 +182,9 @@ export function useSpatialInteraction() {
     if (element !== current?.element) {
       leaveSurface()
       if (element) {
+        const bounds = element.getBoundingClientRect()
         current = surfaces.get(element)
         if (!current) {
-          const bounds = element.getBoundingClientRect()
           current = {
             element, bounds,
             light: element.querySelector('[data-spatial-light]'),
@@ -192,7 +195,7 @@ export function useSpatialInteraction() {
           }
           surfaces.set(element, current)
         }
-        current.bounds = element.getBoundingClientRect()
+        current.bounds = bounds
         element.setAttribute('data-spatial-active', '')
         element.setAttribute('data-spatial-hover', '')
       }
@@ -246,11 +249,7 @@ export function useSpatialInteraction() {
     reset()
   }
 
-  onMounted(() => {
-    motion = matchMedia('(prefers-reduced-motion: reduce)')
-    pointer = matchMedia('(hover: hover) and (pointer: fine)')
-    motion.addEventListener('change', reset)
-    pointer.addEventListener('change', reset)
+  function startTracking() {
     resize()
     observer = new IntersectionObserver(entries => {
       for (const entry of entries) {
@@ -272,7 +271,6 @@ export function useSpatialInteraction() {
         observer?.unobserve(element)
         visibleLayers.delete(layer)
         clearLayer(layer)
-        element.removeAttribute('data-floating')
         layers.delete(element)
         const surface = surfaces.get(element)
         if (surface) { if (current === surface) current = undefined; clear(surface) }
@@ -289,16 +287,16 @@ export function useSpatialInteraction() {
     window.addEventListener('blur', reset)
     window.addEventListener('scroll', leaveSurface, { passive: true, capture: true })
     window.addEventListener('resize', resize, { passive: true })
-  })
-  onUnmounted(() => {
+  }
+
+  function stopTracking() {
     reset()
     observer?.disconnect()
     mutations?.disconnect()
-    layers.forEach(layer => layer.element.removeAttribute('data-floating'))
+    observer = undefined
+    mutations = undefined
     layers.clear()
     visibleLayers.clear()
-    motion?.removeEventListener('change', reset)
-    pointer?.removeEventListener('change', reset)
     document.removeEventListener('pointermove', move)
     document.removeEventListener('pointerdown', pointerDown)
     document.removeEventListener('pointerup', pointerUp)
@@ -309,5 +307,20 @@ export function useSpatialInteraction() {
     window.removeEventListener('blur', reset)
     window.removeEventListener('scroll', leaveSurface, true)
     window.removeEventListener('resize', resize)
+  }
+
+  function syncTracking() {
+    if (interactive?.matches && !observer) startTracking()
+    else if (!interactive?.matches && observer) stopTracking()
+  }
+
+  onMounted(() => {
+    interactive = matchMedia('(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)')
+    interactive.addEventListener('change', syncTracking)
+    syncTracking()
+  })
+  onUnmounted(() => {
+    interactive?.removeEventListener('change', syncTracking)
+    stopTracking()
   })
 }

@@ -2,6 +2,9 @@ import { readdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname, join, relative, sep } from 'node:path'
 
 const distDir = join(process.cwd(), 'dist')
+const manifestFile = join(distDir, 'site.webmanifest')
+const manifest = JSON.parse(await readFile(manifestFile, 'utf8'))
+await writeFile(manifestFile, JSON.stringify(manifest))
 
 async function findIndexFiles(directory) {
   const entries = await readdir(directory, { withFileTypes: true })
@@ -31,8 +34,8 @@ const styles = new Map(await Promise.all(assets.filter(asset => asset.endsWith('
 
 function inlinePageStyles(html, assetPrefix) {
   // SSG knows exactly which styles each page needs. Inline that page's CSS so
-  // reading never waits for a second network round trip. Keep the normal links
-  // for Vite's CSS deduplication and cache warming without applying them twice.
+  // reading never waits for a second network round trip. Vite recognises the
+  // stylesheet links when loading a route, even when their CSS is already inline.
   const previousStyles = new Set()
   const withoutGeneratedStyles = html.replace(/<style\b(?:[^"'<>]|"[^"]*"|'[^']*')*>[\s\S]*?<\/style>/gi, style => {
     const name = attribute(style.match(/^<style\b(?:[^"'<>]|"[^"]*"|'[^']*')*>/i)[0], 'data-page-styles')
@@ -63,6 +66,9 @@ function inlinePageStyles(html, assetPrefix) {
     cached = setAttribute(cached, 'data-original-onload', originalOnload || undefined)
     cached = setAttribute(cached, 'media', 'not all')
     cached = setAttribute(cached, 'onload', originalOnload ? `this.onload=null;${originalOnload}` : undefined)
+    // A nonmatching media query still downloads the sheet. A disabled link
+    // preserves Vite's URL-based lookup without transferring those bytes again.
+    if (!originalOnload) cached = setAttribute(cached, 'disabled', '')
     const media = originalMedia === 'all' ? '' : ` media="${escapeAttribute(originalMedia)}"`
     return `<style data-page-styles="${escapeAttribute(name)}"${media}>${inlined}</style>${cached}`
   })

@@ -20,6 +20,7 @@ export function createSpatialField(host: HTMLElement) {
   let previous = 0
   let time = 0
   let scrollDepth = 0
+  let scrollTarget = 0
   let targetX = 0
   let targetY = 0
   let presence = 0
@@ -131,6 +132,7 @@ export function createSpatialField(host: HTMLElement) {
     document.removeEventListener('pointerup', pointerUp)
     document.removeEventListener('pointercancel', pointerUp)
     window.removeEventListener('blur', pointerLeave)
+    window.removeEventListener('scroll', readScroll)
     document.removeEventListener('visibilitychange', sync)
     motion.removeEventListener('change', sync)
     canvas?.removeEventListener('webglcontextlost', contextLost)
@@ -249,6 +251,8 @@ export function createSpatialField(host: HTMLElement) {
       document.addEventListener('pointerup', pointerUp, { passive: true })
       document.addEventListener('pointercancel', pointerUp, { passive: true })
       window.addEventListener('blur', pointerLeave)
+      window.addEventListener('scroll', readScroll, { passive: true })
+      readScroll()
       document.addEventListener('visibilitychange', sync)
       motion.addEventListener('change', sync)
       resizeObserver = new ResizeObserver(resize)
@@ -269,7 +273,7 @@ export function createSpatialField(host: HTMLElement) {
     camera.position.x = THREE.MathUtils.lerp(camera.position.x, targetX * 0.65, amount)
     camera.position.y = THREE.MathUtils.lerp(camera.position.y, 1.3 + targetY * 0.28, amount)
     camera.lookAt(targetX * 0.38, targetY * 0.2, -8)
-    scrollDepth = THREE.MathUtils.lerp(scrollDepth, window.scrollY * 0.0015, amount)
+    scrollDepth = THREE.MathUtils.lerp(scrollDepth, scrollTarget, amount)
     gridMaterial.uniforms.uTime!.value = time
     gridMaterial.uniforms.uScroll!.value = scrollDepth % 1
     const gridPointer = gridMaterial.uniforms.uPointer!.value as THREE.Vector2
@@ -280,6 +284,10 @@ export function createSpatialField(host: HTMLElement) {
     interaction.uSpeed.value = THREE.MathUtils.lerp(interaction.uSpeed.value, speed, amount)
     floatingObjects?.update(scrollDepth, motion.matches)
     renderer.render(scene, camera)
+  }
+
+  function readScroll() {
+    scrollTarget = window.scrollY * 0.0015
   }
 
   function animate(now: number) {

@@ -79,11 +79,25 @@ const titleFit = computed(() =>
   text-decoration: none;
   animation: card-arrive 440ms cubic-bezier(0.2, 0.75, 0.25, 1) backwards;
   animation-delay: calc(var(--card-index, 0) * 85ms);
-  transition:
-    border-color 220ms ease,
-    transform 220ms ease,
-    box-shadow 220ms ease;
+  transition: transform 220ms ease;
+  box-shadow: 0 1px 0 rgb(var(--accent-rgb) / 8%);
 }
+
+:root .software-card[data-spatial-active] { transition: none; }
+
+/* Move the painted shadow with the pointer without repainting its blur. */
+.software-card::before {
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  box-shadow: 0 22px 48px -20px rgb(var(--shadow-rgb) / var(--shadow-alpha));
+  transform: translate(var(--float-shadow-x), calc(var(--float-shadow-y) - 22px));
+  pointer-events: none;
+  transition: opacity 220ms ease;
+  content: '';
+}
+
+.software-card:is(:hover, :focus-visible)::before { opacity: 0; }
 
 .software-card::after {
   position: absolute;
@@ -102,10 +116,14 @@ const titleFit = computed(() =>
 
 .card-light {
   position: absolute;
-  inset: 0;
+  inset: -1px;
   z-index: 2;
   overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--accent) 38%, var(--line));
   border-radius: inherit;
+  box-shadow:
+    0 1.5rem 4rem rgb(var(--shadow-rgb) / var(--shadow-alpha)),
+    0 0 3.5rem rgb(var(--accent-rgb) / 9%);
   opacity: 0;
   pointer-events: none;
   transition: opacity 220ms ease;
@@ -128,13 +146,6 @@ const titleFit = computed(() =>
 
 .software-card[data-spatial-active] .card-light > span {
   will-change: transform;
-}
-
-.software-card:hover, .software-card:focus-visible {
-  border-color: color-mix(in srgb, var(--accent) 38%, var(--line));
-  box-shadow:
-    0 1.5rem 4rem rgb(var(--shadow-rgb) / var(--shadow-alpha)),
-    0 0 3.5rem rgb(var(--accent-rgb) / 9%);
 }
 
 .software-card:hover .card-light, .software-card:focus-visible .card-light,
